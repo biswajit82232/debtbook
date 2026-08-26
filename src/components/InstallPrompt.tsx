@@ -5,29 +5,34 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-const DISMISS_KEY = 'debtbook.installDismissed'
+const DISMISS_KEY = 'debtbook.installDismissedAt'
+const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000
 
 function isStandalone() {
-  return window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+  )
 }
 
 function isIos() {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent)
+  const ua = navigator.userAgent
+  if (/iphone|ipad|ipod/i.test(ua)) return true
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+}
+
+function dismissedRecently() {
+  const at = Number(localStorage.getItem(DISMISS_KEY) || 0)
+  return Number.isFinite(at) && at > 0 && Date.now() - at < TWO_WEEKS
 }
 
 export function InstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
-  const [iosHint, setIosHint] = useState(false)
-  const [hidden, setHidden] = useState(true)
+  const [iosHint] = useState(() => !isStandalone() && !dismissedRecently() && isIos())
+  const [hidden, setHidden] = useState(() => isStandalone() || dismissedRecently() || !isIos())
 
   useEffect(() => {
-    if (isStandalone() || localStorage.getItem(DISMISS_KEY) === '1') return
-
-    if (isIos()) {
-      setIosHint(true)
-      setHidden(false)
-      return
-    }
+    if (isStandalone() || dismissedRecently() || isIos()) return
 
     const onPrompt = (e: Event) => {
       e.preventDefault()
@@ -41,7 +46,7 @@ export function InstallPrompt() {
   if (hidden) return null
 
   const dismiss = () => {
-    localStorage.setItem(DISMISS_KEY, '1')
+    localStorage.setItem(DISMISS_KEY, String(Date.now()))
     setHidden(true)
   }
 

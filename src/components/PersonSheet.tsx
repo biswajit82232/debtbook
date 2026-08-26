@@ -1,24 +1,54 @@
 import { useState } from 'react'
-import { balanceFor, formatDate, formatMoney, initials, avatarTone, tap, todayISO, txsForPerson } from '../lib'
+import {
+  avatarTone,
+  formatDate,
+  formatMoney,
+  initials,
+  netYouOwe,
+  remainingOf,
+  tap,
+  todayISO,
+  txsForPerson,
+} from '../lib'
 import { useDebtbook } from '../store'
-import type { Direction } from '../types'
+import type { Direction, Tx } from '../types'
 
 type Props = {
   personId: string
   direction: Direction
   onBack: () => void
   onAdd: () => void
+  onEdit: (tx: Tx) => void
   onPaid: () => void
-  onDeleted: () => void
+  onDeleted: (message: string) => void
   onError: (message: string) => void
+  onDirection: (d: Direction) => void
 }
 
-export function PersonSheet({ personId, direction, onBack, onAdd, onPaid, onDeleted, onError }: Props) {
-  const { data, payRemaining, deleteTx } = useDebtbook()
+export function PersonSheet({
+  personId,
+  direction,
+  onBack,
+  onAdd,
+  onEdit,
+  onPaid,
+  onDeleted,
+  onError,
+  onDirection,
+}: Props) {
+  const { data, payRemaining, deleteTx, renamePerson, deletePerson } = useDebtbook()
   const [confirmPay, setConfirmPay] = useState(false)
+  const [confirmTx, setConfirmTx] = useState<string | null>(null)
+  const [confirmPerson, setConfirmPerson] = useState(false)
+  const [editingName, setEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState('')
   const person = data.people.find((p) => p.id === personId)
-  const remaining = person ? Math.max(0, balanceFor(data.txs, person.id, direction)) : 0
+  const remaining = person ? remainingOf(data, person.id, direction) : 0
+  const otherDir: Direction = direction === 'i_owe' ? 'they_owe' : 'i_owe'
+  const other = person ? remainingOf(data, person.id, otherDir) : 0
+  const net = person ? netYouOwe(data, person.id) : 0
   const txs = person ? txsForPerson(data, person.id, direction) : []
+  const currency = data.settings.currency
 
   if (!person) return null
 
@@ -34,6 +64,27 @@ export function PersonSheet({ personId, direction, onBack, onAdd, onPaid, onDele
     onPaid()
   }
 
+  const saveName = () => {
+    const result = renamePerson(person.id, nameDraft)
+    if (!result.ok) {
+      onError(result.error)
+      return
+    }
+    setEditingName(false)
+    tap()
+  }
+
+  const removePerson = () => {
+    const result = deletePerson(person.id)
+    if (!result.ok) {
+      onError(result.error)
+      return
+    }
+    tap()
+    onDeleted('Person removed')
+    onBack()
+  }
+
   return (
     <section className="person-screen">
       <header className="screen-head">
@@ -42,15 +93,93 @@ export function PersonSheet({ personId, direction, onBack, onAdd, onPaid, onDele
         </button>
         <div className="head-person">
           <span className={`avatar sm tone-${avatarTone(person.name)}`}>{initials(person.name)}</span>
-          <h1>{person.name}</h1>
+          {editingName ? (
+            <input
+              className="name-edit"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onBlur={saveName}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') saveName()
+                if (e.key === 'Escape') setEditingName(false)
+              }}
+              autoFocus
+              maxLength={80}
+              aria-label="Person name"
+            />
+          ) : (
+            <button
+              type="button"
+              className="name-btn"
+              onClick={() => {
+                setNameDraft(person.name)
+                setEditingName(true)
+              }}
+            >
+              <h1>{person.name}</h1>
+            </button>
+          )}
         </div>
-        <span className="head-spacer" />
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Delete person"
+          onClick={() => setConfirmPerson(true)}
+        >
+          ×
+        </button>
       </header>
 
-      <div className={`balance-hero ${direction}`}>
+      <div className="seg tabs" role="tablist" aria-label="Side">
+        <button
+          type="button"
+          role="tab"
+          id="person-tab-owe"
+          aria-controls="person-panel"
+          aria-selected={direction === 'i_owe'}
+          className={direction === 'i_owe' ? 'on owe' : ''}
+          onClick={() => {
+            onDirection('i_owe')
+            setConfirmPay(false)
+          }}
+        >
+          I owe
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="person-tab-owed"
+          aria-controls="person-panel"
+          aria-selected={direction === 'they_owe'}
+          className={direction === 'they_owe' ? 'on owed' : ''}
+          onClick={() => {
+            onDirection('they_owe')
+            setConfirmPay(false)
+          }}
+        >
+          They owe me
+        </button>
+      </div>
+
+      <div id="person-panel" role="tabpanel" className={`balance-hero ${direction}`}>
         <p>{direction === 'i_owe' ? 'You owe' : 'They owe you'}</p>
-        <strong>{formatMoney(remaining)}</strong>
-        {remaining <= 0 && <span className="chip">Settled</span>}
+        <strong>
+          {remaining < 0 ? '−' : ''}
+          {formatMoney(Math.abs(remaining), currency)}
+        </strong>
+        {remaining === 0 && <span className="chip">Settled</span>}
+        {remaining < 0 && <span className="chip">Overpaid</span>}
+        {other !== 0 && (
+          <p className="net-line">
+            Other side: {formatMoney(Math.abs(other), currency)}
+            {other < 0 ? ' overpaid' : ''}
+          </p>
+        )}
+        {net !== 0 && remaining !== 0 && other !== 0 && (
+          <p className="net-line">
+            Net: {net > 0 ? 'you owe' : 'they owe you'} {formatMoney(Math.abs(net), currency)}
+          </p>
+        )}
       </div>
 
       {remaining > 0 && (
@@ -65,41 +194,71 @@ export function PersonSheet({ personId, direction, onBack, onAdd, onPaid, onDele
                 Cancel
               </button>
               <button type="button" className={`primary ${direction}`} onClick={doPay}>
-                Pay {formatMoney(remaining)}
+                Pay {formatMoney(remaining, currency)}
               </button>
             </div>
           )}
         </div>
       )}
 
+      {confirmPerson && (
+        <div className="confirm-pay" style={{ marginBottom: 16 }}>
+          <button type="button" className="ghost" onClick={() => setConfirmPerson(false)}>
+            Cancel
+          </button>
+          <button type="button" className="primary danger" onClick={removePerson}>
+            Delete {person.name}
+          </button>
+        </div>
+      )}
+
       <h2 className="section-label">History</h2>
       {txs.length === 0 ? (
-        <p className="empty-inline">No entries yet.</p>
+        <p className="empty-inline">No entries on this side.</p>
       ) : (
         <ul className="history">
           {txs.map((tx) => (
             <li key={tx.id} className={tx.kind}>
-              <div>
+              <button type="button" className="hist-main" onClick={() => onEdit(tx)}>
                 <strong>{tx.kind === 'debt' ? 'Debt' : 'Paid'}</strong>
                 {tx.reason ? <span className="reason">{tx.reason}</span> : null}
-                <time>{formatDate(tx.date)}</time>
-              </div>
+                <time>
+                  {formatDate(tx.date)}
+                  {tx.dueDate ? ` · due ${formatDate(tx.dueDate)}` : ''}
+                </time>
+              </button>
               <span className="hist-amt">
                 {tx.kind === 'payment' ? '−' : '+'}
-                {formatMoney(tx.amount)}
+                {formatMoney(tx.amount, currency)}
               </span>
-              <button
-                type="button"
-                className="icon-btn sm"
-                aria-label="Delete entry"
-                onClick={() => {
-                  deleteTx(tx.id)
-                  tap()
-                  onDeleted()
-                }}
-              >
-                ×
-              </button>
+              {confirmTx === tx.id ? (
+                <button
+                  type="button"
+                  className="icon-btn sm danger"
+                  aria-label="Confirm delete"
+                  onClick={() => {
+                    const result = deleteTx(tx.id)
+                    if (!result.ok) {
+                      onError(result.error)
+                      return
+                    }
+                    tap()
+                    setConfirmTx(null)
+                    onDeleted('Entry removed')
+                  }}
+                >
+                  ✓
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="icon-btn sm"
+                  aria-label="Delete entry"
+                  onClick={() => setConfirmTx(tx.id)}
+                >
+                  ×
+                </button>
+              )}
             </li>
           ))}
         </ul>

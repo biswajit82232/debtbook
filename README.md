@@ -11,6 +11,8 @@ Live app: [https://biswajit82232.github.io/debtbook/](https://biswajit82232.gith
 3. **iPhone:** Share → **Add to Home Screen**.
 4. Use it offline after the first visit.
 
+Settings (gear) has export/import, currency, an optional PIN, hide settled, and overdue alerts. Tap a history row to edit it. Tap a name to rename.
+
 ## Local
 
 ```bash
@@ -18,9 +20,11 @@ npm install
 npm run dev
 ```
 
-Production PWA preview:
-
 ```bash
+npm test
+npm run lint
 npm run build
 npm run preview
 ```
+
+Production GitHub Pages is deployed from `dist` with `BASE_PATH=/debtbook/`. In the repo: **Settings → Pages → Source → GitHub Actions**.

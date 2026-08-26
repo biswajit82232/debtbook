@@ -87,6 +87,13 @@ input:focus {
   min-height: calc(100dvh - 16px - env(safe-area-inset-top) - 28px - env(safe-area-inset-bottom));
 }
 
+.home-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .home-head .eyebrow {
   margin: 2px 0 0;
   color: var(--muted);
@@ -95,12 +102,22 @@ input:focus {
   text-transform: uppercase;
 }
 
-.home-head h1,
-.person-screen h1 {
+.home-head h1 {
   margin: 4px 0 0;
   font-size: 32px;
   letter-spacing: -0.04em;
   font-weight: 650;
+}
+
+.name-btn {
+  min-width: 0;
+  text-align: center;
+}
+
+.name-edit {
+  font-size: 16px;
+  padding: 8px 10px;
+  min-width: 0;
 }
 
 .totals {
@@ -152,6 +169,10 @@ input:focus {
   background: var(--bg-2);
   border-radius: 16px;
   border: 1px solid var(--line);
+}
+
+.seg.four {
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .seg button {
@@ -257,6 +278,7 @@ input:focus {
 
 .person-amt.i_owe { color: var(--owe); }
 .person-amt.they_owe { color: var(--owed); }
+.person-amt.credit { color: var(--muted); }
 
 .empty {
   margin-top: 28px;
@@ -299,6 +321,11 @@ input:focus {
 .primary.owed {
   background: var(--owed);
   color: #06221d;
+}
+
+.primary.danger {
+  background: var(--danger);
+  color: #2a0a0c;
 }
 
 .ghost {
@@ -451,6 +478,11 @@ input:focus {
   font-size: 13px;
 }
 
+.hist-main {
+  text-align: left;
+  min-width: 0;
+}
+
 .history .payment strong { color: var(--owed); }
 .history .debt strong { color: var(--owe); }
 
@@ -479,7 +511,7 @@ input:focus {
   overflow: auto;
   background: #171b26;
   border-radius: 24px 24px 0 0;
-  padding: 8px 18px calc(20px + env(safe-area-inset-bottom));
+  padding: 8px 18px calc(20px + env(safe-area-inset-bottom) + var(--kb, 0px));
   box-shadow: var(--shadow);
   animation: rise 0.22s ease;
 }
@@ -658,6 +690,132 @@ input:focus {
 
 .install-skip {
   color: var(--muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.overdue-dot {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(240, 113, 120, 0.18);
+  color: var(--danger);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.net-line {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.field.search {
+  margin: 0 0 14px;
+}
+
+.icon-btn.danger {
+  background: var(--danger);
+  color: #2a0a0c;
+  border-color: transparent;
+}
+
+.persist-banner,
+.lock-screen {
+  margin-bottom: 14px;
+}
+
+.persist-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: rgba(240, 113, 120, 0.12);
+  border: 1px solid rgba(240, 113, 120, 0.35);
+  border-radius: 16px;
+}
+
+.persist-banner p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.persist-banner button {
+  flex: none;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.lock-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.lock-card {
+  width: min(360px, 100%);
+}
+
+.lock-card h1 {
+  margin: 4px 0 18px;
+}
+
+.form-error {
+  color: var(--danger);
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 16px;
+  color: var(--text);
+  font-weight: 550;
+}
+
+.toggle-row input {
+  width: auto;
+}
+
+.field-label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.settings-actions,
+.pin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.danger-text {
+  color: var(--danger);
 }
 
 @media (min-width: 480px) {

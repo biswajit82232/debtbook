@@ -2,7 +2,7 @@
 
 Personal debt book for money you owe and money you’re owed. Works as an installable PWA — data stays on the phone.
 
-Live app (after GitHub Pages is on): [https://biswajit82232.github.io/debtbook/](https://biswajit82232.github.io/debtbook/)
+Live app: [https://biswajit82232.github.io/debtbook/](https://biswajit82232.github.io/debtbook/)
 
 ## Use it
 

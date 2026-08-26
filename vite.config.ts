@@ -5,20 +5,25 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import type { Plugin } from 'vite'
 
-function githubPagesSpaFallback(): Plugin {
+function githubPagesSpaFallback(outDir: string): Plugin {
   return {
     name: 'github-pages-spa-fallback',
     closeBundle() {
-      const index = resolve('dist/index.html')
-      if (existsSync(index)) copyFileSync(index, resolve('dist/404.html'))
+      const indexFile = resolve(outDir, 'index.html')
+      if (existsSync(indexFile)) copyFileSync(indexFile, resolve(outDir, '404.html'))
     },
   }
 }
 
 const base = process.env.BASE_PATH || '/'
+const outDir = process.env.BASE_PATH ? 'docs' : 'dist'
 
 export default defineConfig({
   base,
+  build: {
+    outDir,
+    emptyOutDir: true,
+  },
   plugins: [
     react(),
     VitePWA({
@@ -74,6 +79,6 @@ export default defineConfig({
         ],
       },
     }),
-    githubPagesSpaFallback(),
+    githubPagesSpaFallback(outDir),
   ],
 })

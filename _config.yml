@@ -1,0 +1,22 @@
+# GitHub Pages deploys this branch with Jekyll. Serve the built PWA in /docs,
+# not the Vite source files.
+exclude:
+  - src
+  - public
+  - dist
+  - node_modules
+  - index.html
+  - package.json
+  - package-lock.json
+  - tsconfig.json
+  - tsconfig.app.json
+  - tsconfig.node.json
+  - vite.config.ts
+  - .github
+  - .oxlintrc.json
+  - README.md
+defaults:
+  - scope:
+      path: docs
+    values:
+      layout: null

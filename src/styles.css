@@ -337,6 +337,13 @@ input:focus {
   font-weight: 600;
 }
 
+.sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 .fab {
   position: fixed;
   z-index: 5;

@@ -36,13 +36,11 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
   const [dir, setDir] = useState<Direction>(direction)
   const [kind, setKind] = useState<Kind>('debt')
   const [kindTouched, setKindTouched] = useState(false)
-  const [dirty, setDirty] = useState(false)
   const amountRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!open) return
-    setDirty(false)
     if (editing) {
       const person = data.people.find((p) => p.id === editing.personId)
       setName(person?.name ?? '')
@@ -98,8 +96,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
     return list.slice(0, 12)
   }, [data.people, name, editing])
 
-  const markDirty = () => setDirty(true)
-
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const parsed = parseAmount(amount)
@@ -146,7 +142,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
   }
 
   return (
-    <Sheet open={open} title={editing ? 'Edit entry' : 'New entry'} onClose={onClose} dirty={dirty}>
+    <Sheet open={open} title={editing ? 'Edit entry' : 'New entry'} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="seg" role="tablist" aria-label="Direction">
           <button
@@ -154,10 +150,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             role="tab"
             aria-selected={dir === 'i_owe'}
             className={dir === 'i_owe' ? 'on owe' : ''}
-            onClick={() => {
-              setDir('i_owe')
-              markDirty()
-            }}
+            onClick={() => setDir('i_owe')}
           >
             I owe
           </button>
@@ -166,10 +159,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             role="tab"
             aria-selected={dir === 'they_owe'}
             className={dir === 'they_owe' ? 'on owed' : ''}
-            onClick={() => {
-              setDir('they_owe')
-              markDirty()
-            }}
+            onClick={() => setDir('they_owe')}
           >
             They owe me
           </button>
@@ -183,7 +173,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             onChange={(e) => {
               setName(e.target.value)
               setSelectedId(undefined)
-              markDirty()
             }}
             placeholder="Dad, Ravi, landlord…"
             autoComplete="off"
@@ -203,7 +192,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
                 onClick={() => {
                   setName(p.name)
                   setSelectedId(p.id)
-                  markDirty()
                 }}
               >
                 {p.name}
@@ -231,7 +219,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             onClick={() => {
               setKind('debt')
               setKindTouched(true)
-              markDirty()
             }}
           >
             Debt
@@ -244,7 +231,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             onClick={() => {
               setKind('payment')
               setKindTouched(true)
-              markDirty()
             }}
           >
             Paid
@@ -258,10 +244,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             <input
               ref={amountRef}
               value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value)
-                markDirty()
-              }}
+              onChange={(e) => setAmount(e.target.value)}
               inputMode="decimal"
               placeholder="0"
               autoComplete="off"
@@ -274,10 +257,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
           <input
             type="date"
             value={date}
-            onChange={(e) => {
-              setDate(e.target.value)
-              markDirty()
-            }}
+            onChange={(e) => setDate(e.target.value)}
             required
           />
         </label>
@@ -288,10 +268,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             <input
               type="date"
               value={dueDate}
-              onChange={(e) => {
-                setDueDate(e.target.value)
-                markDirty()
-              }}
+              onChange={(e) => setDueDate(e.target.value)}
             />
           </label>
         )}
@@ -300,18 +277,20 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
           <span>Reason <em>optional</em></span>
           <input
             value={reason}
-            onChange={(e) => {
-              setReason(e.target.value)
-              markDirty()
-            }}
+            onChange={(e) => setReason(e.target.value)}
             placeholder="Rent, dinner, emergency…"
             maxLength={REASON_MAX}
           />
         </label>
 
-        <button type="submit" className={`primary ${dir}`}>
-          Save {kind === 'debt' ? 'debt' : 'payment'}
-        </button>
+        <div className="sheet-actions">
+          <button type="submit" className={`primary ${dir}`}>
+            Save {kind === 'debt' ? 'debt' : 'payment'}
+          </button>
+          <button type="button" className="ghost" onClick={onClose}>
+            Discard
+          </button>
+        </div>
       </form>
     </Sheet>
   )

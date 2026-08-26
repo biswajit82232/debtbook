@@ -6,12 +6,11 @@ type Props = {
   open: boolean
   title: string
   onClose: () => void
-  dirty?: boolean
   children: ReactNode
   labelledBy?: string
 }
 
-export function Sheet({ open, title, onClose, dirty, children, labelledBy }: Props) {
+export function Sheet({ open, title, onClose, children, labelledBy }: Props) {
   const sheetRef = useRef<HTMLDivElement>(null)
   const lastFocus = useRef<HTMLElement | null>(null)
 
@@ -37,15 +36,10 @@ export function Sheet({ open, title, onClose, dirty, children, labelledBy }: Pro
 
   if (!open) return null
 
-  const requestClose = () => {
-    if (dirty && !window.confirm('Discard this entry?')) return
-    onClose()
-  }
-
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') {
       e.stopPropagation()
-      requestClose()
+      onClose()
       return
     }
     if (e.key !== 'Tab' || !sheetRef.current) return
@@ -65,7 +59,7 @@ export function Sheet({ open, title, onClose, dirty, children, labelledBy }: Pro
   }
 
   return (
-    <div className="overlay" onClick={requestClose}>
+    <div className="overlay" onClick={onClose} role="presentation">
       <div
         ref={sheetRef}
         className="sheet"
@@ -75,10 +69,10 @@ export function Sheet({ open, title, onClose, dirty, children, labelledBy }: Pro
         onClick={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >
-        <div className="sheet-handle" />
+        <div className="sheet-handle" onClick={onClose} />
         <header className="sheet-head">
           <h2 id={labelledBy ?? 'sheet-title'}>{title}</h2>
-          <button type="button" className="icon-btn" onClick={requestClose} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </header>

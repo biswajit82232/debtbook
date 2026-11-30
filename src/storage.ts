@@ -68,3 +68,45 @@ export function parseImport(raw: string): DebtbookData | null {
     return null
   }
 }
+
+export const CLOUD_USER_KEY = 'debtbook.cloudUser'
+
+export function stashKey(userId: string): string {
+  return `debtbook.stash.${userId}`
+}
+
+export function readCloudUser(store: Storage = localStorage): string | null {
+  try {
+    return store.getItem(CLOUD_USER_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** Point the on-device book at a signed-in user. A different user's book is stashed first. */
+export function switchCloudOwner(
+  store: Storage,
+  userId: string,
+  current: DebtbookData,
+): { ok: true; data: DebtbookData; swapped: boolean } | { ok: false; error: string } {
+  let owner: string | null
+  try {
+    owner = store.getItem(CLOUD_USER_KEY)
+  } catch {
+    return { ok: false, error: 'Could not read this phone’s saved book' }
+  }
+  if (owner === userId) return { ok: true, data: current, swapped: false }
+  try {
+    if (owner) {
+      store.setItem(stashKey(owner), exportJson(current))
+      const raw = store.getItem(stashKey(userId))
+      const next = raw ? (parseImport(raw) ?? emptyData()) : emptyData()
+      store.setItem(CLOUD_USER_KEY, userId)
+      return { ok: true, data: next, swapped: true }
+    }
+    store.setItem(CLOUD_USER_KEY, userId)
+    return { ok: true, data: current, swapped: false }
+  } catch {
+    return { ok: false, error: 'Could not switch accounts on this phone' }
+  }
+}

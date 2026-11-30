@@ -626,6 +626,10 @@ input:focus {
 
 .hint strong { color: var(--text); }
 
+.sync-error {
+  color: var(--danger);
+}
+
 .kind {
   margin-top: 4px;
 }

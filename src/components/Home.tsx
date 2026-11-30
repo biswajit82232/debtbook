@@ -13,7 +13,9 @@ type Props = {
 }
 
 export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }: Props) {
-  const { data } = useDebtbook()
+  const { data, cloudStatus, cloudError } = useDebtbook()
+  const eyebrow =
+    cloudStatus === 'saved' ? 'In the cloud' : cloudStatus === 'syncing' ? 'Syncing' : cloudStatus === 'error' ? 'Sync failed' : 'Personal'
   const [query, setQuery] = useState('')
   const youOwe = totalOpen(data, 'i_owe')
   const theyOwe = totalOpen(data, 'they_owe')
@@ -45,13 +47,15 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }
     <section className="home">
       <header className="home-head">
         <div>
-          <p className="eyebrow">Personal</p>
+          <p className="eyebrow">{eyebrow}</p>
           <h1>Debtbook</h1>
         </div>
         <button type="button" className="icon-btn" onClick={onSettings} aria-label="Settings">
           ⚙
         </button>
       </header>
+
+      {cloudStatus === 'error' && cloudError ? <p className="hint sync-error">{cloudError}</p> : null}
 
       <div className="totals">
         <button

@@ -2,9 +2,15 @@ export type Direction = 'i_owe' | 'they_owe'
 export type Kind = 'debt' | 'payment'
 export type Currency = 'INR' | 'USD' | 'EUR' | 'GBP'
 
+export type Tombstone = {
+  id: string
+  at: string
+}
+
 export type Person = {
   id: string
   name: string
+  updatedAt?: string
 }
 
 export type Tx = {
@@ -17,6 +23,7 @@ export type Tx = {
   kind: Kind
   createdAt: string
   dueDate?: string
+  updatedAt?: string
 }
 
 export type Settings = {
@@ -25,6 +32,7 @@ export type Settings = {
   notifyOverdue: boolean
   pinHash?: string
   pinSalt?: string
+  updatedAt?: string
 }
 
 export type DebtbookData = {
@@ -32,6 +40,12 @@ export type DebtbookData = {
   people: Person[]
   txs: Tx[]
   settings: Settings
+  /** Records last changed before this time were wiped on purpose. */
+  clearedAt?: string
+  tombstones?: {
+    people: Tombstone[]
+    txs: Tombstone[]
+  }
 }
 
 export type PersonRow = {

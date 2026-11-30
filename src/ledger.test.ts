@@ -83,10 +83,12 @@ describe('remaining after delete', () => {
 
   it('removes a person when their last tx is deleted', () => {
     const debt = addDebt().data
-    const deleted = applyDeleteTx(debt, 'tx-1')
+    const deleted = applyDeleteTx(debt, 'tx-1', '2026-01-02T00:00:00.000Z')
     if (!deleted.ok) throw new Error(deleted.error)
     expect(deleted.data.people).toHaveLength(0)
     expect(deleted.data.txs).toHaveLength(0)
+    expect(deleted.data.tombstones?.txs).toEqual([{ id: 'tx-1', at: '2026-01-02T00:00:00.000Z' }])
+    expect(deleted.data.tombstones?.people).toEqual([{ id: 'p-1', at: '2026-01-02T00:00:00.000Z' }])
   })
 })
 

@@ -191,6 +191,7 @@ input:focus {
   border-radius: 12px;
   color: var(--muted);
   font-weight: 550;
+  font-size: 15px;
 }
 
 .seg button.on {

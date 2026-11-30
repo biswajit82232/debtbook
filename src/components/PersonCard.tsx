@@ -31,7 +31,7 @@ export function PersonCard({ row, direction, currency, onOpen }: Props) {
           {settled ? ' · Settled' : ''}
           {overpaid ? ' · Overpaid' : ''}
           {other > 0
-            ? ` · ${direction === 'i_owe' ? 'owed' : 'you owe'} ${formatMoney(other, currency)}`
+            ? ` · ${direction === 'i_owe' ? 'receivable' : 'payable'} ${formatMoney(other, currency)}`
             : ''}
         </span>
       </span>

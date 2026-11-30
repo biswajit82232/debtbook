@@ -91,8 +91,8 @@ export function PartyPage({ onBack, onOpenPerson }: Props) {
             const detail = settled
               ? 'Settled'
               : [
-                  party.youOwe > 0 ? `You owe ${formatMoney(party.youOwe, data.settings.currency)}` : '',
-                  party.theyOwe > 0 ? `They owe ${formatMoney(party.theyOwe, data.settings.currency)}` : '',
+                  party.youOwe > 0 ? `Payable ${formatMoney(party.youOwe, data.settings.currency)}` : '',
+                  party.theyOwe > 0 ? `Receivable ${formatMoney(party.theyOwe, data.settings.currency)}` : '',
                 ]
                   .filter(Boolean)
                   .join(' · ')

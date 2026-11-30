@@ -143,7 +143,7 @@ export function PersonSheet({
             setConfirmPay(false)
           }}
         >
-          I owe
+          Payable
         </button>
         <button
           type="button"
@@ -157,12 +157,12 @@ export function PersonSheet({
             setConfirmPay(false)
           }}
         >
-          They owe me
+          Receivable
         </button>
       </div>
 
       <div id="person-panel" role="tabpanel" className={`balance-hero ${direction}`}>
-        <p>{direction === 'i_owe' ? 'You owe' : 'They owe you'}</p>
+        <p>{direction === 'i_owe' ? 'Payable' : 'Receivable'}</p>
         <strong>
           {remaining < 0 ? '−' : ''}
           {formatMoney(Math.abs(remaining), currency)}
@@ -177,7 +177,7 @@ export function PersonSheet({
         )}
         {net !== 0 && remaining !== 0 && other !== 0 && (
           <p className="net-line">
-            Net: {net > 0 ? 'you owe' : 'they owe you'} {formatMoney(Math.abs(net), currency)}
+            Net: {net > 0 ? 'payable' : 'receivable'} {formatMoney(Math.abs(net), currency)}
           </p>
         )}
       </div>

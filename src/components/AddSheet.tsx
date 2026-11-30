@@ -152,7 +152,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             className={dir === 'i_owe' ? 'on owe' : ''}
             onClick={() => setDir('i_owe')}
           >
-            I owe
+            Payable
           </button>
           <button
             type="button"
@@ -161,7 +161,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             className={dir === 'they_owe' ? 'on owed' : ''}
             onClick={() => setDir('they_owe')}
           >
-            They owe me
+            Receivable
           </button>
         </div>
 

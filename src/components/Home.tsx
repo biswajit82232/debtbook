@@ -75,7 +75,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
           onClick={() => onDirection('i_owe')}
           aria-pressed={direction === 'i_owe'}
         >
-          <span>You owe</span>
+          <span>Payable</span>
           <strong>{formatMoney(youOwe, data.settings.currency)}</strong>
         </button>
         <button
@@ -84,7 +84,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
           onClick={() => onDirection('they_owe')}
           aria-pressed={direction === 'they_owe'}
         >
-          <span>You’re owed</span>
+          <span>Receivable</span>
           <strong>{formatMoney(theyOwe, data.settings.currency)}</strong>
         </button>
       </div>
@@ -99,7 +99,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
           className={direction === 'i_owe' ? 'on owe' : ''}
           onClick={() => onDirection('i_owe')}
         >
-          I owe
+          Payable
         </button>
         <button
           type="button"
@@ -110,7 +110,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
           className={direction === 'they_owe' ? 'on owed' : ''}
           onClick={() => onDirection('they_owe')}
         >
-          They owe me
+          Receivable
         </button>
       </div>
 
@@ -129,7 +129,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
       <div id="ledger-panel" role="tabpanel" aria-labelledby={direction === 'i_owe' ? 'tab-i-owe' : 'tab-they-owe'}>
         {allRows.length === 0 ? (
           <div className="empty">
-            <p>{direction === 'i_owe' ? 'Nobody you owe yet' : 'Nobody owes you yet'}</p>
+            <p>{direction === 'i_owe' ? 'No payables yet' : 'No receivables yet'}</p>
             <span>Add a person, amount, and optional reason. Everything stays on this phone.</span>
             <button type="button" className={`primary ${direction}`} onClick={onAdd}>
               Add first entry

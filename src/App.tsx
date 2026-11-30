@@ -3,6 +3,7 @@ import { AddSheet } from './components/AddSheet'
 import { Home } from './components/Home'
 import { InstallPrompt } from './components/InstallPrompt'
 import { LockScreen } from './components/LockScreen'
+import { PartyPage } from './components/PartyPage'
 import { PersonSheet } from './components/PersonSheet'
 import { SettingsSheet } from './components/SettingsSheet'
 import { Toast } from './components/Toast'
@@ -39,6 +40,7 @@ function Shell() {
   const [personId, setPersonId] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [partiesOpen, setPartiesOpen] = useState(false)
   const [editing, setEditing] = useState<Tx | null>(null)
   const [toast, setToast] = useState<ToastState | null>(null)
   const openPersonId = personId && data.people.some((p) => p.id === personId) ? personId : null
@@ -83,6 +85,14 @@ function Shell() {
           onError={(message) => showToast({ message })}
           onDirection={setDirection}
         />
+      ) : partiesOpen ? (
+        <PartyPage
+          onBack={() => setPartiesOpen(false)}
+          onOpenPerson={(id, nextDirection) => {
+            setDirection(nextDirection)
+            setPersonId(id)
+          }}
+        />
       ) : (
         <Home
           direction={direction}
@@ -93,6 +103,7 @@ function Shell() {
             setAddOpen(true)
           }}
           onSettings={() => setSettingsOpen(true)}
+          onParties={() => setPartiesOpen(true)}
         />
       )}
 

@@ -10,9 +10,10 @@ type Props = {
   onOpenPerson: (id: string) => void
   onAdd: () => void
   onSettings: () => void
+  onParties: () => void
 }
 
-export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }: Props) {
+export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, onParties }: Props) {
   const { data, cloudStatus, cloudError } = useDebtbook()
   const eyebrow =
     cloudStatus === 'saved' ? 'In the cloud' : cloudStatus === 'syncing' ? 'Syncing' : cloudStatus === 'error' ? 'Sync failed' : 'Personal'
@@ -50,9 +51,19 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }
           <p className="eyebrow">{eyebrow}</p>
           <h1>Debtbook</h1>
         </div>
-        <button type="button" className="icon-btn" onClick={onSettings} aria-label="Settings">
-          ⚙
-        </button>
+        <div className="head-actions">
+          <button type="button" className="icon-btn" onClick={onParties} aria-label="Parties">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm6.5 1a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM9 12.5c-2.8 0-5 1.46-5 3.5v.75c0 .41.34.75.75.75h8.5c.41 0 .75-.34.75-.75V16c0-2.04-2.2-3.5-5-3.5Zm6.5.5c-.46 0-.94.06-1.41.16 1.14.86 1.91 2.05 1.91 3.34v.75c0 .17-.02.33-.06.49h3.31c.41 0 .75-.34.75-.75V17c0-2.04-1.9-3.5-4.5-3.5Z"
+              />
+            </svg>
+          </button>
+          <button type="button" className="icon-btn" onClick={onSettings} aria-label="Settings">
+            ⚙
+          </button>
+        </div>
       </header>
 
       {cloudStatus === 'error' && cloudError ? <p className="hint sync-error">{cloudError}</p> : null}

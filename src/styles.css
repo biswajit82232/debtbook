@@ -109,6 +109,17 @@ input:focus {
   font-weight: 650;
 }
 
+.head-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.icon-btn svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
 .name-btn {
   min-width: 0;
   text-align: center;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Logo } from './Logo'
 import { PersonCard } from './PersonCard'
 import { formatMoney, overdueCount, peopleForDirection, todayISO, totalOpen } from '../lib'
 import { useDebtbook } from '../store'
@@ -48,9 +49,12 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
   return (
     <section className="home">
       <header className="home-head">
-        <div>
-          <p className="eyebrow">{eyebrow}</p>
-          <h1>Debtbook</h1>
+        <div className="brand">
+          <Logo />
+          <div>
+            <p className="eyebrow">{eyebrow}</p>
+            <h1>Debtbook</h1>
+          </div>
         </div>
         <div className="head-actions">
           <button type="button" className="icon-btn" onClick={onParties} aria-label="Parties">

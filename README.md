@@ -2,7 +2,7 @@
 
 Personal debt book for money you owe and money you’re owed. Works as an installable PWA. The phone keeps a copy, and a signed-in book syncs through Supabase.
 
-Live app: [https://biswajit82232.github.io/debtbook/](https://biswajit82232.github.io/debtbook/)
+Live app: [https://debtbook-ten.vercel.app](https://debtbook-ten.vercel.app)
 
 ## Use it
 

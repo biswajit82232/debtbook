@@ -87,7 +87,9 @@ export function PartyPage({ onBack, onOpenPerson }: Props) {
           </p>
           {parties.map((party) => {
             const settled = party.youOwe <= 0 && party.theyOwe <= 0
+            const offset = party.youOwe > 0 && party.theyOwe > 0 && party.net === 0
             const direction: Direction = party.theyOwe > party.youOwe ? 'they_owe' : 'i_owe'
+            const shown = offset ? party.youOwe : Math.abs(party.net)
             const detail = settled
               ? 'Settled'
               : [
@@ -113,8 +115,8 @@ export function PartyPage({ onBack, onOpenPerson }: Props) {
                   </span>
                   <span className="person-sub">{detail}</span>
                 </span>
-                <span className={`person-amt ${party.net > 0 ? 'i_owe' : 'they_owe'}`}>
-                  {settled ? formatMoney(0, data.settings.currency) : formatMoney(Math.abs(party.net), data.settings.currency)}
+                <span className={`person-amt ${offset || settled ? '' : party.net > 0 ? 'i_owe' : 'they_owe'}`}>
+                  {formatMoney(settled ? 0 : shown, data.settings.currency)}
                 </span>
               </button>
             )

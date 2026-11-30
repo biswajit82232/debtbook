@@ -80,7 +80,7 @@ function Shell() {
             setEditing(tx)
             setAddOpen(true)
           }}
-          onPaid={() => withUndo('Paid in full')}
+          onPaid={(message) => withUndo(message)}
           onDeleted={(message) => withUndo(message)}
           onError={(message) => showToast({ message })}
           onDirection={setDirection}

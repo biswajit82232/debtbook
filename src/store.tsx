@@ -12,9 +12,20 @@ import {
   pushUndo,
 } from './ledger'
 import { newId, nowIso } from './lib'
-import { markReplaced } from './merge'
+import { bookHasEntries, markReplaced, undoBook } from './merge'
 import { hashPin, newSalt, pinLooksValid, UNLOCK_KEY } from './pin'
-import { exportJson, loadData, parseImport, saveData, switchCloudOwner } from './storage'
+import {
+  CLOUD_USER_KEY,
+  clearKeptLocal,
+  exportJson,
+  keepLocalBook,
+  loadData,
+  parseImport,
+  readCloudUser,
+  readKeptLocal,
+  saveData,
+  switchCloudOwner,
+} from './storage'
 import { createLedgerRemote, getSupabase, supabaseEnv } from './supabase'
 import type { AddTxInput, DebtbookData, Direction, EditTxInput, Settings } from './types'
 
@@ -37,6 +48,9 @@ type DebtbookStore = {
   exportBlob: () => string
   importBlob: (raw: string) => { ok: true } | Err
   startFresh: () => void
+  keptLocal: boolean
+  restoreKeptLocal: () => { ok: true } | Err
+  discardKeptLocal: () => void
   dismissPersistError: () => void
   unlock: (pin: string) => Promise<{ ok: true } | Err>
   setPin: (pin: string) => Promise<{ ok: true } | Err>
@@ -84,6 +98,7 @@ export function DebtbookProvider({ children }: { children: ReactNode }) {
   const [cloudError, setCloudError] = useState<string | null>(null)
   const [accountEmail, setAccountEmail] = useState<string | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
+  const [keptLocal, setKeptLocal] = useState(() => readKeptLocal() != null)
   const [locked, setLocked] = useState(() => {
     if (!hydration.data.settings.pinHash) return false
     try {
@@ -201,8 +216,10 @@ export function DebtbookProvider({ children }: { children: ReactNode }) {
       remoteRef.current = createLedgerRemote(supabase, user.id)
       if (event === 'TOKEN_REFRESHED') return
       window.setTimeout(() => {
+        void (async () => {
         syncEpochRef.current += 1
         if (blockedRef.current) return
+        const owner = readCloudUser()
         const switched = switchCloudOwner(localStorage, user.id, dataRef.current)
         if (!switched.ok) {
           setCloudError(switched.error)
@@ -216,6 +233,29 @@ export function DebtbookProvider({ children }: { children: ReactNode }) {
           saveData(switched.data)
           setData(switched.data)
         }
+        const remote = remoteRef.current
+        if (!owner && remote && bookHasEntries(dataRef.current)) {
+          const pulled = await remote.pull()
+          if (!pulled.ok) {
+            try {
+              localStorage.removeItem(CLOUD_USER_KEY)
+            } catch {
+              /* the next sign-in retries this decision */
+            }
+            setCloudError(pulled.error)
+            setCloudStatus('error')
+            return
+          }
+          if (pulled.row && bookHasEntries(pulled.row.data)) {
+            keepLocalBook(localStorage, dataRef.current)
+            setKeptLocal(true)
+            const blank = emptyData()
+            dataRef.current = blank
+            saveData(blank)
+            setData(blank)
+            setPersistError('This phone’s book was kept separate. You can bring it back in Settings.')
+          }
+        }
         dropChannel()
         channel = supabase
           .channel(`ledger-${user.id}`)
@@ -224,6 +264,7 @@ export function DebtbookProvider({ children }: { children: ReactNode }) {
           })
           .subscribe()
         runSyncRef.current()
+        })()
       }, 0)
     })
     const onVisible = () => {
@@ -364,7 +405,7 @@ export function DebtbookProvider({ children }: { children: ReactNode }) {
         if (!snap) return false
         setUndoDepth(undoRef.current.length)
         skipPersist.current = false
-        setBook(snap)
+        setBook(undoBook(dataRef.current, snap, nowIso()))
         return true
       },
       exportBlob() {
@@ -386,11 +427,24 @@ export function DebtbookProvider({ children }: { children: ReactNode }) {
         skipPersist.current = false
         setPersistBlocked(false)
         setPersistError(null)
-        undoRef.current = []
-        setUndoDepth(0)
+        remember(dataRef.current)
         const fresh = markReplaced(emptyData(), nowIso())
         saveData(fresh)
         setBook(fresh)
+      },
+      keptLocal,
+      restoreKeptLocal() {
+        const kept = readKeptLocal()
+        if (!kept) return { ok: false, error: 'Nothing was set aside' }
+        remember(dataRef.current)
+        setBook(markReplaced(kept, nowIso()))
+        clearKeptLocal()
+        setKeptLocal(false)
+        return { ok: true }
+      },
+      discardKeptLocal() {
+        clearKeptLocal()
+        setKeptLocal(false)
       },
       dismissPersistError() {
         setPersistError(null)
@@ -490,7 +544,7 @@ export function DebtbookProvider({ children }: { children: ReactNode }) {
         runSyncRef.current()
       },
     }
-  }, [data, persistError, persistBlocked, locked, undoDepth, cloudConfigured, cloudStatus, cloudError, accountEmail, lastSyncedAt])
+  }, [data, persistError, persistBlocked, locked, undoDepth, cloudConfigured, cloudStatus, cloudError, accountEmail, lastSyncedAt, keptLocal])
 
   return <StoreContext.Provider value={api}>{children}</StoreContext.Provider>
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyData } from './ledger'
-import { markReplaced, mergeBooks, sameBook } from './merge'
+import { bookHasEntries, markReplaced, mergeBooks, sameBook, undoBook } from './merge'
 import type { DebtbookData, Tx } from './types'
 
 function tx(partial: Pick<Tx, 'id' | 'personId'> & Partial<Tx>): Tx {
@@ -78,5 +78,29 @@ describe('mergeBooks', () => {
     const merged = mergeBooks(local, remote)
     expect(merged.txs).toEqual([])
     expect(merged.clearedAt).toBe('2026-02-01T00:00:00.000Z')
+  })
+})
+
+describe('undoBook', () => {
+  it('re-stamps a snapshot that is older than a replace', () => {
+    const snapshot = book({
+      people: [{ id: 'p-1', name: 'Ravi', updatedAt: '2026-01-01T00:00:00.000Z' }],
+      txs: [tx({ id: 'tx-1', personId: 'p-1' })],
+    })
+    const current = markReplaced(emptyData(), '2026-02-01T00:00:00.000Z')
+    const restored = undoBook(current, snapshot, '2026-02-02T00:00:00.000Z')
+    expect(restored.clearedAt).toBe('2026-02-02T00:00:00.000Z')
+    expect(restored.txs[0]?.updatedAt).toBe('2026-02-02T00:00:00.000Z')
+  })
+
+  it('returns the snapshot when it is already newer', () => {
+    const snapshot = markReplaced(emptyData(), '2026-03-01T00:00:00.000Z')
+    const current = markReplaced(emptyData(), '2026-02-01T00:00:00.000Z')
+    expect(undoBook(current, snapshot, '2026-04-01T00:00:00.000Z')).toBe(snapshot)
+  })
+
+  it('knows when a book has entries', () => {
+    expect(bookHasEntries(emptyData())).toBe(false)
+    expect(bookHasEntries(book({ txs: [tx({ id: 'tx-1', personId: 'p-1' })] }))).toBe(true)
   })
 })

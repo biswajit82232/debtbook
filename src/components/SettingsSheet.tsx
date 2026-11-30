@@ -8,6 +8,40 @@ function formatSynced(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })
 }
 
+function KeptBook({ onToast }: { onToast: (message: string) => void }) {
+  const { keptLocal, restoreKeptLocal, discardKeptLocal } = useDebtbook()
+  if (!keptLocal) return null
+  return (
+    <div className="pin-form">
+      <p className="hint">A book from this phone was set aside so it would not mix with the cloud account.</p>
+      <button
+        type="button"
+        className="ghost"
+        onClick={() => {
+          const result = restoreKeptLocal()
+          if (!result.ok) {
+            onToast(result.error)
+            return
+          }
+          onToast('Phone book restored')
+        }}
+      >
+        Bring that book back
+      </button>
+      <button
+        type="button"
+        className="ghost"
+        onClick={() => {
+          discardKeptLocal()
+          onToast('Set-aside book discarded')
+        }}
+      >
+        Discard it
+      </button>
+    </div>
+  )
+}
+
 function CloudSync({ onToast }: { onToast: (message: string) => void }) {
   const { cloudConfigured, cloudStatus, cloudError, accountEmail, lastSyncedAt, signIn, signUp, signOut, syncNow } =
     useDebtbook()
@@ -191,6 +225,7 @@ export function SettingsSheet({ open, onClose, onToast }: Props) {
   return (
     <Sheet open={open} title="Settings" onClose={onClose}>
       <CloudSync onToast={onToast} />
+      <KeptBook onToast={onToast} />
       <label className="toggle-row">
         <span>Hide settled people</span>
         <input

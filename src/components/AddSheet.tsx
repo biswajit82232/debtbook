@@ -35,11 +35,16 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
   const [dir, setDir] = useState<Direction>(direction)
   const amountRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
+  const dataRef = useRef(data)
+  useEffect(() => {
+    dataRef.current = data
+  })
 
   useEffect(() => {
     if (!open) return
+    const current = dataRef.current
     if (editing) {
-      const person = data.people.find((p) => p.id === editing.personId)
+      const person = current.people.find((p) => p.id === editing.personId)
       setName(person?.name ?? '')
       setSelectedId(person?.id)
       setAmount(minorToInput(editing.amount))
@@ -50,7 +55,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
       const t = window.setTimeout(() => amountRef.current?.focus(), 80)
       return () => window.clearTimeout(t)
     }
-    const person = personId ? data.people.find((p) => p.id === personId) : undefined
+    const person = personId ? current.people.find((p) => p.id === personId) : undefined
     setName(person?.name ?? '')
     setSelectedId(person?.id)
     setAmount('')
@@ -63,7 +68,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
       else nameRef.current?.focus()
     }, 80)
     return () => window.clearTimeout(t)
-  }, [open, personId, direction, editing, data])
+  }, [open, personId, direction, editing])
 
   const remaining = useMemo(() => {
     const person =
@@ -80,7 +85,8 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
   const suggestions = useMemo(() => {
     if (editing) return []
     const q = name.trim().toLowerCase()
-    const list = q ? data.people.filter((p) => p.name.toLowerCase().includes(q)) : data.people
+    if (!q) return []
+    const list = data.people.filter((p) => p.name.toLowerCase().includes(q))
     return list.slice(0, 12)
   }, [data.people, name, editing])
 

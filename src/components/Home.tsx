@@ -29,6 +29,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
     return true
   })
   const openCount = rows.filter((r) => r.remaining > 0).length
+  const listOverdue = rows.filter((row) => row.overdue).length
   const overdue = overdueCount(data, today)
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
     const key = 'debtbook.lastOverdueNotice'
     if (localStorage.getItem(key) === today) return
     try {
-      new Notification('Debtbook', { body: `${overdue} overdue ${overdue === 1 ? 'person' : 'people'}` })
+      new Notification('Debtbook', { body: `${overdue} overdue ${overdue === 1 ? 'party' : 'parties'}` })
       localStorage.setItem(key, today)
     } catch {
       /* ignore */
@@ -91,11 +92,11 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
 
       {allRows.length > 0 && (
         <label className="field search">
-          <span className="sr-only">Search people</span>
+          <span className="sr-only">Search parties</span>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search people"
+            placeholder="Search parties"
             autoComplete="off"
           />
         </label>
@@ -105,7 +106,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
         {allRows.length === 0 ? (
           <div className="empty">
             <p>{direction === 'i_owe' ? 'No payables yet' : 'No receivables yet'}</p>
-            <span>Add a person, amount, and optional reason. Everything stays on this phone.</span>
+            <span>Add a party, amount, and optional reason. Everything stays on this phone.</span>
             <button type="button" className={`primary ${direction}`} onClick={onAdd}>
               Add first entry
             </button>
@@ -118,8 +119,8 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
         ) : (
           <div className="list">
             <p className="section-label">
-              {openCount} open · {rows.length} {rows.length === 1 ? 'person' : 'people'}
-              {overdue > 0 ? ` · ${overdue} overdue` : ''}
+              {openCount} open · {rows.length} {rows.length === 1 ? 'party' : 'parties'}
+              {listOverdue > 0 ? ` · ${listOverdue} overdue` : ''}
             </p>
             {rows.map((row) => (
               <PersonCard

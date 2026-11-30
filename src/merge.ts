@@ -110,6 +110,17 @@ export function mergeBooks(local: DebtbookData, remote: DebtbookData): DebtbookD
   }
 }
 
+export function undoBook(current: DebtbookData, snapshot: DebtbookData, at: string): DebtbookData {
+  if (current.clearedAt && (!snapshot.clearedAt || snapshot.clearedAt < current.clearedAt)) {
+    return markReplaced(snapshot, at)
+  }
+  return snapshot
+}
+
+export function bookHasEntries(data: DebtbookData): boolean {
+  return data.people.length > 0 || data.txs.length > 0
+}
+
 export function markReplaced(data: DebtbookData, at: string): DebtbookData {
   return {
     version: 2,

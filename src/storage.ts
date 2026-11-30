@@ -70,6 +70,7 @@ export function parseImport(raw: string): DebtbookData | null {
 }
 
 export const CLOUD_USER_KEY = 'debtbook.cloudUser'
+export const KEPT_LOCAL_KEY = 'debtbook.keptLocal'
 
 export function stashKey(userId: string): string {
   return `debtbook.stash.${userId}`
@@ -108,5 +109,26 @@ export function switchCloudOwner(
     return { ok: true, data: current, swapped: false }
   } catch {
     return { ok: false, error: 'Could not switch accounts on this phone' }
+  }
+}
+
+export function keepLocalBook(store: Storage, data: DebtbookData): void {
+  store.setItem(KEPT_LOCAL_KEY, exportJson(data))
+}
+
+export function readKeptLocal(store: Storage = localStorage): DebtbookData | null {
+  try {
+    const raw = store.getItem(KEPT_LOCAL_KEY)
+    return raw ? parseImport(raw) : null
+  } catch {
+    return null
+  }
+}
+
+export function clearKeptLocal(store: Storage = localStorage): void {
+  try {
+    store.removeItem(KEPT_LOCAL_KEY)
+  } catch {
+    /* ignore */
   }
 }

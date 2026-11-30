@@ -89,31 +89,6 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
         </button>
       </div>
 
-      <div className="seg tabs" role="tablist" aria-label="Ledger">
-        <button
-          type="button"
-          role="tab"
-          id="tab-i-owe"
-          aria-controls="ledger-panel"
-          aria-selected={direction === 'i_owe'}
-          className={direction === 'i_owe' ? 'on owe' : ''}
-          onClick={() => onDirection('i_owe')}
-        >
-          Payable
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-they-owe"
-          aria-controls="ledger-panel"
-          aria-selected={direction === 'they_owe'}
-          className={direction === 'they_owe' ? 'on owed' : ''}
-          onClick={() => onDirection('they_owe')}
-        >
-          Receivable
-        </button>
-      </div>
-
       {allRows.length > 0 && (
         <label className="field search">
           <span className="sr-only">Search people</span>
@@ -126,7 +101,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, 
         </label>
       )}
 
-      <div id="ledger-panel" role="tabpanel" aria-labelledby={direction === 'i_owe' ? 'tab-i-owe' : 'tab-they-owe'}>
+      <div id="ledger-panel">
         {allRows.length === 0 ? (
           <div className="empty">
             <p>{direction === 'i_owe' ? 'No payables yet' : 'No receivables yet'}</p>

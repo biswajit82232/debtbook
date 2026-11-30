@@ -7,12 +7,11 @@ import {
   parseAmount,
   remainingOf,
   REASON_MAX,
-  suggestedKind,
   tap,
   todayISO,
 } from '../lib'
 import { useDebtbook } from '../store'
-import type { Direction, Kind, Tx } from '../types'
+import type { Direction, Tx } from '../types'
 import { Sheet } from './Sheet'
 
 type Props = {
@@ -34,8 +33,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
   const [dueDate, setDueDate] = useState('')
   const [reason, setReason] = useState('')
   const [dir, setDir] = useState<Direction>(direction)
-  const [kind, setKind] = useState<Kind>('debt')
-  const [kindTouched, setKindTouched] = useState(false)
   const amountRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
 
@@ -50,8 +47,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
       setDueDate(editing.dueDate ?? '')
       setReason(editing.reason ?? '')
       setDir(editing.direction)
-      setKind(editing.kind)
-      setKindTouched(true)
       const t = window.setTimeout(() => amountRef.current?.focus(), 80)
       return () => window.clearTimeout(t)
     }
@@ -63,9 +58,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
     setDueDate('')
     setReason('')
     setDir(direction)
-    setKindTouched(false)
-    const remaining = person ? remainingOf(data, person.id, direction) : 0
-    setKind(suggestedKind(remaining))
     const t = window.setTimeout(() => {
       if (person) amountRef.current?.focus()
       else nameRef.current?.focus()
@@ -84,10 +76,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
     }
     return raw
   }, [data, selectedId, name, dir, editing])
-
-  useEffect(() => {
-    if (!kindTouched) setKind(suggestedKind(remaining))
-  }, [remaining, kindTouched])
 
   const suggestions = useMemo(() => {
     if (editing) return []
@@ -110,8 +98,8 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
         date,
         reason,
         direction: dir,
-        kind,
-        dueDate: dueDate || undefined,
+        kind: editing.kind,
+        dueDate: editing.kind === 'debt' ? dueDate || undefined : undefined,
       })
       if (!result.ok) {
         onError(result.error)
@@ -129,7 +117,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
       date,
       reason,
       direction: dir,
-      kind,
+      kind: 'debt',
       dueDate: dueDate || undefined,
     })
     if (!result.ok) {
@@ -142,14 +130,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
   }
 
   const payable = dir === 'i_owe'
-  const entryHint = payable
-    ? kind === 'debt'
-      ? 'Adds to the money you have to pay.'
-      : 'Records money you already paid.'
-    : kind === 'debt'
-      ? 'Adds to the money they have to pay you.'
-      : 'Records money you already received.'
-  const saveLabel = kind === 'debt' ? (payable ? 'Save payable' : 'Save receivable') : payable ? 'Save payment' : 'Save receipt'
+  const kind = editing?.kind ?? 'debt'
 
   return (
     <Sheet open={open} title={editing ? 'Edit entry' : 'New entry'} onClose={onClose}>
@@ -189,7 +170,6 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
           </div>
         )}
 
-        <p className="field-label">Which book</p>
         <div className="seg" role="tablist" aria-label="Which book">
           <button
             type="button"
@@ -210,48 +190,15 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             Receivable
           </button>
         </div>
-        <p className="hint">
-          {payable ? 'Money you have to pay this party.' : 'Money this party has to pay you.'}
-          {remaining !== 0 ? (
-            <>
-              {' '}
-              Open now:{' '}
-              <strong>
-                {remaining < 0 ? 'Overpaid ' : ''}
-                {formatMoney(Math.abs(remaining), data.settings.currency)}
-              </strong>
-            </>
-          ) : null}
-        </p>
-
-        <p className="field-label">What happened</p>
-        <div className="seg kind" role="tablist" aria-label="What happened">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={kind === 'debt'}
-            className={kind === 'debt' ? 'on' : ''}
-            onClick={() => {
-              setKind('debt')
-              setKindTouched(true)
-            }}
-          >
-            {payable ? 'Add payable' : 'Add receivable'}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={kind === 'payment'}
-            className={kind === 'payment' ? 'on' : ''}
-            onClick={() => {
-              setKind('payment')
-              setKindTouched(true)
-            }}
-          >
-            {payable ? 'I paid' : 'I received'}
-          </button>
-        </div>
-        <p className="hint">{entryHint}</p>
+        {remaining !== 0 && (
+          <p className="hint">
+            Open now:{' '}
+            <strong>
+              {remaining < 0 ? 'Overpaid ' : ''}
+              {formatMoney(Math.abs(remaining), data.settings.currency)}
+            </strong>
+          </p>
+        )}
 
         <label className="field amount">
           <span>Amount</span>
@@ -301,7 +248,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
 
         <div className="sheet-actions">
           <button type="submit" className={`primary ${dir}`}>
-            {saveLabel}
+            {kind === 'payment' ? 'Save payment' : payable ? 'Save payable' : 'Save receivable'}
           </button>
           <button type="button" className="ghost" onClick={onClose}>
             Discard

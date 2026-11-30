@@ -141,10 +141,56 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
     onClose()
   }
 
+  const payable = dir === 'i_owe'
+  const entryHint = payable
+    ? kind === 'debt'
+      ? 'Adds to the money you have to pay.'
+      : 'Records money you already paid.'
+    : kind === 'debt'
+      ? 'Adds to the money they have to pay you.'
+      : 'Records money you already received.'
+  const saveLabel = kind === 'debt' ? (payable ? 'Save payable' : 'Save receivable') : payable ? 'Save payment' : 'Save receipt'
+
   return (
     <Sheet open={open} title={editing ? 'Edit entry' : 'New entry'} onClose={onClose}>
       <form onSubmit={submit}>
-        <div className="seg" role="tablist" aria-label="Direction">
+        <label className="field">
+          <span>Party</span>
+          <input
+            ref={nameRef}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value)
+              setSelectedId(undefined)
+            }}
+            placeholder="Who is this for?"
+            autoComplete="off"
+            autoCapitalize="words"
+            required
+            maxLength={NAME_MAX}
+            disabled={Boolean(editing)}
+          />
+        </label>
+        {suggestions.length > 0 && (
+          <div className="suggest" aria-label="Existing parties">
+            {suggestions.map((p) => (
+              <button
+                type="button"
+                key={p.id}
+                className={selectedId === p.id ? 'on' : ''}
+                onClick={() => {
+                  setName(p.name)
+                  setSelectedId(p.id)
+                }}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <p className="field-label">Which book</p>
+        <div className="seg" role="tablist" aria-label="Which book">
           <button
             type="button"
             role="tab"
@@ -164,53 +210,22 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
             Receivable
           </button>
         </div>
+        <p className="hint">
+          {payable ? 'Money you have to pay this party.' : 'Money this party has to pay you.'}
+          {remaining !== 0 ? (
+            <>
+              {' '}
+              Open now:{' '}
+              <strong>
+                {remaining < 0 ? 'Overpaid ' : ''}
+                {formatMoney(Math.abs(remaining), data.settings.currency)}
+              </strong>
+            </>
+          ) : null}
+        </p>
 
-        <label className="field">
-          <span>Person</span>
-          <input
-            ref={nameRef}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value)
-              setSelectedId(undefined)
-            }}
-            placeholder="Dad, Ravi, landlord…"
-            autoComplete="off"
-            autoCapitalize="words"
-            required
-            maxLength={NAME_MAX}
-            disabled={Boolean(editing)}
-          />
-        </label>
-        {suggestions.length > 0 && (
-          <div className="suggest">
-            {suggestions.map((p) => (
-              <button
-                type="button"
-                key={p.id}
-                className={selectedId === p.id ? 'on' : ''}
-                onClick={() => {
-                  setName(p.name)
-                  setSelectedId(p.id)
-                }}
-              >
-                {p.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {remaining !== 0 && (
-          <p className="hint">
-            Remaining on this side:{' '}
-            <strong>
-              {remaining < 0 ? 'Overpaid ' : ''}
-              {formatMoney(Math.abs(remaining), data.settings.currency)}
-            </strong>
-          </p>
-        )}
-
-        <div className="seg kind" role="tablist" aria-label="Entry type">
+        <p className="field-label">What happened</p>
+        <div className="seg kind" role="tablist" aria-label="What happened">
           <button
             type="button"
             role="tab"
@@ -221,7 +236,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
               setKindTouched(true)
             }}
           >
-            Debt
+            {payable ? 'Add payable' : 'Add receivable'}
           </button>
           <button
             type="button"
@@ -233,9 +248,10 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
               setKindTouched(true)
             }}
           >
-            Paid
+            {payable ? 'I paid' : 'I received'}
           </button>
         </div>
+        <p className="hint">{entryHint}</p>
 
         <label className="field amount">
           <span>Amount</span>
@@ -285,7 +301,7 @@ export function AddSheet({ open, direction, personId, editing, onClose, onSaved,
 
         <div className="sheet-actions">
           <button type="submit" className={`primary ${dir}`}>
-            Save {kind === 'debt' ? 'debt' : 'payment'}
+            {saveLabel}
           </button>
           <button type="button" className="ghost" onClick={onClose}>
             Discard

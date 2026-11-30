@@ -220,7 +220,15 @@ export function PersonSheet({
           {txs.map((tx) => (
             <li key={tx.id} className={tx.kind}>
               <button type="button" className="hist-main" onClick={() => onEdit(tx)}>
-                <strong>{tx.kind === 'debt' ? 'Debt' : 'Paid'}</strong>
+                <strong>
+                  {tx.kind === 'debt'
+                    ? direction === 'i_owe'
+                      ? 'Payable'
+                      : 'Receivable'
+                    : direction === 'i_owe'
+                      ? 'Payment'
+                      : 'Received'}
+                </strong>
                 {tx.reason ? <span className="reason">{tx.reason}</span> : null}
                 <time>
                   {formatDate(tx.date)}

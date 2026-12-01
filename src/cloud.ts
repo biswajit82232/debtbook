@@ -14,10 +14,10 @@ export type CloudStatus = 'off' | 'signed-out' | 'syncing' | 'saved' | 'error'
 
 export const SYNC_TIMEOUT_MS = 20_000
 
-export function withTimeout<T>(work: Promise<T>, ms = SYNC_TIMEOUT_MS): Promise<T | 'timeout'> {
+export function withTimeout<T>(work: PromiseLike<T>, ms = SYNC_TIMEOUT_MS): Promise<T | 'timeout'> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve('timeout'), ms)
-    work.then(
+    Promise.resolve(work).then(
       (value) => {
         clearTimeout(timer)
         resolve(value)

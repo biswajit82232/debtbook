@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { withTimeout, type PushResult, type SyncRemote } from './cloud'
 import { sanitizeData } from './ledger'
-import type { PushResult, SyncRemote } from './cloud'
 import type { DebtbookData } from './types'
 
 let client: SupabaseClient | null | undefined
@@ -32,7 +32,11 @@ export function getSupabase(): SupabaseClient | null {
 export function createLedgerRemote(supabase: SupabaseClient, userId: string): SyncRemote {
   return {
     async pull() {
-      const { data, error } = await supabase.from('ledgers').select('rev, data').eq('user_id', userId).maybeSingle()
+      const raced = await withTimeout(
+        supabase.from('ledgers').select('rev, data').eq('user_id', userId).maybeSingle(),
+      )
+      if (raced === 'timeout') return { ok: false, error: 'Cloud sync timed out' }
+      const { data, error } = raced
       if (error) return { ok: false, error: 'Could not download your book' }
       if (!data) return { ok: true, row: null }
       const book = sanitizeData(data.data)
@@ -48,12 +52,16 @@ export function createLedgerRemote(supabase: SupabaseClient, userId: string): Sy
 }
 
 async function insertLedger(supabase: SupabaseClient, userId: string, book: DebtbookData): Promise<PushResult> {
-  const { error } = await supabase.from('ledgers').insert({
-    user_id: userId,
-    rev: 1,
-    data: book,
-    updated_at: new Date().toISOString(),
-  })
+  const raced = await withTimeout(
+    supabase.from('ledgers').insert({
+      user_id: userId,
+      rev: 1,
+      data: book,
+      updated_at: new Date().toISOString(),
+    }),
+  )
+  if (raced === 'timeout') return { ok: false, error: 'Cloud sync timed out' }
+  const { error } = raced
   if (!error) return { ok: true, rev: 1 }
   if (error.code === '23505') return { ok: false, conflict: true }
   return { ok: false, error: 'Could not upload your book' }
@@ -65,16 +73,20 @@ async function updateLedger(
   book: DebtbookData,
   rev: number,
 ): Promise<PushResult> {
-  const { data, error } = await supabase
-    .from('ledgers')
-    .update({
-      rev: rev + 1,
-      data: book,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('user_id', userId)
-    .eq('rev', rev)
-    .select('rev')
+  const raced = await withTimeout(
+    supabase
+      .from('ledgers')
+      .update({
+        rev: rev + 1,
+        data: book,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', userId)
+      .eq('rev', rev)
+      .select('rev'),
+  )
+  if (raced === 'timeout') return { ok: false, error: 'Cloud sync timed out' }
+  const { data, error } = raced
   if (error) return { ok: false, error: 'Could not upload your book' }
   if (!data?.length) return { ok: false, conflict: true }
   return { ok: true, rev: rev + 1 }

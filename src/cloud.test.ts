@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reconcile, type RemoteRow, type SyncRemote } from './cloud'
+import { createSyncQueue, reconcile, withTimeout, type RemoteRow, type SyncRemote } from './cloud'
 import { emptyData } from './ledger'
 import { sameBook } from './merge'
 import type { DebtbookData } from './types'
@@ -124,5 +124,89 @@ describe('reconcile', () => {
       () => {},
     )
     expect(result).toEqual({ ok: true, rev: 3 })
+  })
+})
+
+describe('createSyncQueue', () => {
+  it('runs a follow-up that arrived while a sync was still going', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const runs: number[] = []
+    const queue = createSyncQueue({
+      epoch: () => 1,
+      ready: () => true,
+      run: async () => {
+        runs.push(runs.length)
+        if (runs.length === 1) await gate
+      },
+    })
+    queue.request()
+    queue.request()
+    release()
+    await gate
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(runs).toEqual([0, 1])
+  })
+
+  it('starts a fresh sync after the in-flight one is cancelled', async () => {
+    let epoch = 1
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const runs: number[] = []
+    const queue = createSyncQueue({
+      epoch: () => epoch,
+      ready: () => true,
+      run: async (still) => {
+        runs.push(epoch)
+        if (runs.length === 1) {
+          await gate
+          if (!still()) return
+        }
+      },
+    })
+    queue.request()
+    queue.request()
+    epoch = 2
+    release()
+    await gate
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(runs).toEqual([1, 2])
+  })
+
+  it('does not keep syncing after sign-out', async () => {
+    let epoch = 1
+    let ready = true
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const runs: number[] = []
+    const queue = createSyncQueue({
+      epoch: () => epoch,
+      ready: () => ready,
+      run: async () => {
+        runs.push(epoch)
+        if (runs.length === 1) await gate
+      },
+    })
+    queue.request()
+    queue.request()
+    epoch = 2
+    ready = false
+    release()
+    await gate
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(runs).toEqual([1])
+  })
+})
+
+describe('withTimeout', () => {
+  it('reports a hung request instead of waiting forever', async () => {
+    const result = await withTimeout(new Promise(() => {}), 5)
+    expect(result).toBe('timeout')
   })
 })

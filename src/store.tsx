@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { reconcile, type CloudStatus, type SyncRemote } from './cloud'
+import { createSyncQueue, reconcile, type CloudStatus, type SyncRemote } from './cloud'
 import {
   applyAddTx,
   applyDeletePerson,
@@ -112,9 +112,8 @@ export function DebtbookProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(data)
   const blockedRef = useRef(persistBlocked)
   const remoteRef = useRef<SyncRemote | null>(null)
-  const syncingRef = useRef<Promise<void> | null>(null)
-  const syncAgainRef = useRef(false)
   const syncEpochRef = useRef(0)
+  const syncQueueRef = useRef<ReturnType<typeof createSyncQueue> | null>(null)
 
   const setBook = (value: DebtbookData | ((prev: DebtbookData) => DebtbookData)) => {
     setData((prev) => {
@@ -125,50 +124,45 @@ export function DebtbookProvider({ children }: { children: ReactNode }) {
   }
 
   const runSync = () => {
-    const remote = remoteRef.current
-    if (!remote || blockedRef.current) return
-    if (syncingRef.current) {
-      syncAgainRef.current = true
-      return
-    }
-    const epoch = syncEpochRef.current
-    const still = () => syncEpochRef.current === epoch && remoteRef.current === remote
-    syncingRef.current = (async () => {
-      do {
-        syncAgainRef.current = false
-        if (!still()) return
-        setCloudStatus('syncing')
-        const result = await reconcile(
-          () => dataRef.current,
-          remote,
-          (next) => {
-            if (!still()) return
-            dataRef.current = next
-            skipPersist.current = false
-            setData(next)
-          },
-          still,
-        )
-        if (!still()) return
-        if (!result.ok) {
-          if ('cancelled' in result) return
-          setCloudError(result.error)
-          setCloudStatus('error')
-        } else {
-          setCloudError(null)
-          setLastSyncedAt(new Date().toISOString())
-          setCloudStatus('saved')
-        }
-      } while (syncAgainRef.current && still())
-    })().finally(() => {
-      syncingRef.current = null
-    })
+    syncQueueRef.current?.request()
   }
   const runSyncRef = useRef(runSync)
 
   useEffect(() => {
     dataRef.current = data
     blockedRef.current = persistBlocked
+    if (!syncQueueRef.current) {
+      syncQueueRef.current = createSyncQueue({
+        epoch: () => syncEpochRef.current,
+        ready: () => Boolean(remoteRef.current) && !blockedRef.current,
+        run: async (still) => {
+          const remote = remoteRef.current
+          if (!remote || !still()) return
+          setCloudStatus('syncing')
+          const result = await reconcile(
+            () => dataRef.current,
+            remote,
+            (next) => {
+              if (!still()) return
+              dataRef.current = next
+              skipPersist.current = false
+              setData(next)
+            },
+            still,
+          )
+          if (!still()) return
+          if (!result.ok) {
+            if ('cancelled' in result) return
+            setCloudError(result.error)
+            setCloudStatus('error')
+          } else {
+            setCloudError(null)
+            setLastSyncedAt(new Date().toISOString())
+            setCloudStatus('saved')
+          }
+        },
+      })
+    }
     runSyncRef.current = runSync
   })
 

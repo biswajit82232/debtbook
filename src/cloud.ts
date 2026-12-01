@@ -12,6 +12,54 @@ export type SyncRemote = {
 
 export type CloudStatus = 'off' | 'signed-out' | 'syncing' | 'saved' | 'error'
 
+export const SYNC_TIMEOUT_MS = 20_000
+
+export function withTimeout<T>(work: Promise<T>, ms = SYNC_TIMEOUT_MS): Promise<T | 'timeout'> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve('timeout'), ms)
+    work.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      () => {
+        clearTimeout(timer)
+        resolve('timeout')
+      },
+    )
+  })
+}
+
+/** One sync at a time. A request made during a run, including after that run is cancelled, starts another. */
+export function createSyncQueue(options: {
+  epoch: () => number
+  ready: () => boolean
+  run: (still: () => boolean) => Promise<void>
+}): { request: () => void } {
+  let active: Promise<void> | null = null
+  let again = false
+  const request = () => {
+    if (!options.ready()) return
+    if (active) {
+      again = true
+      return
+    }
+    const ticket = options.epoch()
+    const still = () => options.epoch() === ticket && options.ready()
+    active = (async () => {
+      do {
+        again = false
+        if (!still()) return
+        await options.run(still)
+      } while (again && still())
+    })().finally(() => {
+      active = null
+      if (again && options.ready()) request()
+    })
+  }
+  return { request }
+}
+
 export async function reconcile(
   getLocal: () => DebtbookData,
   remote: SyncRemote,

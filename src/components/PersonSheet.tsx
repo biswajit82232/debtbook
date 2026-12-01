@@ -4,7 +4,9 @@ import {
   formatDate,
   formatMoney,
   initials,
+  minorToInput,
   netYouOwe,
+  parseAmount,
   remainingOf,
   tap,
   todayISO,
@@ -19,7 +21,7 @@ type Props = {
   onBack: () => void
   onAdd: () => void
   onEdit: (tx: Tx) => void
-  onPaid: () => void
+  onPaid: (message: string) => void
   onDeleted: (message: string) => void
   onError: (message: string) => void
   onDirection: (d: Direction) => void
@@ -36,8 +38,9 @@ export function PersonSheet({
   onError,
   onDirection,
 }: Props) {
-  const { data, payRemaining, deleteTx, renamePerson, deletePerson } = useDebtbook()
+  const { data, addTx, deleteTx, renamePerson, deletePerson } = useDebtbook()
   const [confirmPay, setConfirmPay] = useState(false)
+  const [payDraft, setPayDraft] = useState('')
   const [confirmTx, setConfirmTx] = useState<string | null>(null)
   const [confirmPerson, setConfirmPerson] = useState(false)
   const [editingName, setEditingName] = useState(false)
@@ -53,15 +56,26 @@ export function PersonSheet({
   if (!person) return null
 
   const doPay = () => {
-    const result = payRemaining(person.id, direction, todayISO())
+    const parsed = parseAmount(payDraft)
+    if (!parsed) {
+      onError('Enter a valid amount')
+      return
+    }
+    const result = addTx({
+      personName: person.name,
+      personId: person.id,
+      amount: parsed,
+      date: todayISO(),
+      direction,
+      kind: 'payment',
+    })
     if (!result.ok) {
       onError(result.error)
-      setConfirmPay(false)
       return
     }
     tap()
     setConfirmPay(false)
-    onPaid()
+    onPaid(result.clamped || parsed >= remaining ? 'Paid in full' : 'Payment recorded')
   }
 
   const saveName = () => {
@@ -143,7 +157,7 @@ export function PersonSheet({
             setConfirmPay(false)
           }}
         >
-          I owe
+          Payable
         </button>
         <button
           type="button"
@@ -157,12 +171,12 @@ export function PersonSheet({
             setConfirmPay(false)
           }}
         >
-          They owe me
+          Receivable
         </button>
       </div>
 
       <div id="person-panel" role="tabpanel" className={`balance-hero ${direction}`}>
-        <p>{direction === 'i_owe' ? 'You owe' : 'They owe you'}</p>
+        <p>{direction === 'i_owe' ? 'Payable' : 'Receivable'}</p>
         <strong>
           {remaining < 0 ? '−' : ''}
           {formatMoney(Math.abs(remaining), currency)}
@@ -177,7 +191,7 @@ export function PersonSheet({
         )}
         {net !== 0 && remaining !== 0 && other !== 0 && (
           <p className="net-line">
-            Net: {net > 0 ? 'you owe' : 'they owe you'} {formatMoney(Math.abs(net), currency)}
+            Net: {net > 0 ? 'payable' : 'receivable'} {formatMoney(Math.abs(net), currency)}
           </p>
         )}
       </div>
@@ -185,16 +199,23 @@ export function PersonSheet({
       {remaining > 0 && (
         <div className="pay-row">
           {!confirmPay ? (
-            <button type="button" className="ghost" onClick={() => setConfirmPay(true)}>
-              Pay remaining
+            <button type="button" className="ghost" onClick={() => {
+              setPayDraft(minorToInput(remaining))
+              setConfirmPay(true)
+            }}>
+              Record payment
             </button>
           ) : (
             <div className="confirm-pay">
-              <button type="button" className="ghost" onClick={() => setConfirmPay(false)}>
-                Cancel
-              </button>
+              <input
+                className="pay-input"
+                inputMode="decimal"
+                value={payDraft}
+                aria-label="Payment amount"
+                onChange={(e) => setPayDraft(e.target.value)}
+              />
               <button type="button" className={`primary ${direction}`} onClick={doPay}>
-                Pay {formatMoney(remaining, currency)}
+                Save payment
               </button>
             </div>
           )}
@@ -220,7 +241,15 @@ export function PersonSheet({
           {txs.map((tx) => (
             <li key={tx.id} className={tx.kind}>
               <button type="button" className="hist-main" onClick={() => onEdit(tx)}>
-                <strong>{tx.kind === 'debt' ? 'Debt' : 'Paid'}</strong>
+                <strong>
+                  {tx.kind === 'debt'
+                    ? direction === 'i_owe'
+                      ? 'Payable'
+                      : 'Receivable'
+                    : direction === 'i_owe'
+                      ? 'Payment'
+                      : 'Received'}
+                </strong>
                 {tx.reason ? <span className="reason">{tx.reason}</span> : null}
                 <time>
                   {formatDate(tx.date)}

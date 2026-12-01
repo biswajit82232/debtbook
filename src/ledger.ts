@@ -1,4 +1,15 @@
-import type { AddTxInput, Currency, DebtbookData, Direction, EditTxInput, Person, PersonRow, Settings, Tx } from './types'
+import type {
+  AddTxInput,
+  Currency,
+  DebtbookData,
+  Direction,
+  EditTxInput,
+  Person,
+  PersonRow,
+  Settings,
+  Tombstone,
+  Tx,
+} from './types'
 
 export const NAME_MAX = 80
 export const REASON_MAX = 80
@@ -17,6 +28,30 @@ export function emptyData(): DebtbookData {
 
 export function cloneData(data: DebtbookData): DebtbookData {
   return structuredClone(data)
+}
+
+const TOMBSTONE_CAP = 4000
+
+function keepLatestTombs(list: Tombstone[]): Tombstone[] {
+  const map = new Map<string, string>()
+  for (const tomb of list) {
+    const prev = map.get(tomb.id)
+    if (!prev || tomb.at > prev) map.set(tomb.id, tomb.at)
+  }
+  const tombs = [...map.entries()].map(([id, at]) => ({ id, at }))
+  tombs.sort((a, b) => (a.at === b.at ? a.id.localeCompare(b.id) : a.at < b.at ? 1 : -1))
+  return tombs.slice(0, TOMBSTONE_CAP).sort((a, b) => a.id.localeCompare(b.id))
+}
+
+export function addTombstones(
+  existing: DebtbookData['tombstones'],
+  people: Tombstone[],
+  txs: Tombstone[],
+): DebtbookData['tombstones'] {
+  const nextPeople = keepLatestTombs([...(existing?.people ?? []), ...people])
+  const nextTxs = keepLatestTombs([...(existing?.txs ?? []), ...txs])
+  if (nextPeople.length === 0 && nextTxs.length === 0) return undefined
+  return { people: nextPeople, txs: nextTxs }
 }
 
 export function isIsoDate(iso: string): boolean {
@@ -49,9 +84,18 @@ export function findPersonByName(people: Person[], name: string): Person | undef
   return people.find((p) => p.name.trim().toLowerCase() === key)
 }
 
-export function prunePeople(data: DebtbookData): DebtbookData {
+export function prunePeople(data: DebtbookData, removedAt?: string): DebtbookData {
   const used = new Set(data.txs.map((t) => t.personId))
-  return { ...data, people: data.people.filter((p) => used.has(p.id)) }
+  const removed = removedAt ? data.people.filter((p) => !used.has(p.id)) : []
+  const tombstones =
+    removed.length > 0
+      ? addTombstones(
+          data.tombstones,
+          removed.map((person) => ({ id: person.id, at: removedAt as string })),
+          [],
+        )
+      : data.tombstones
+  return { ...data, people: data.people.filter((p) => used.has(p.id)), tombstones }
 }
 
 export function personIsOverdue(data: DebtbookData, personId: string, direction: Direction, today: string): boolean {
@@ -150,6 +194,7 @@ export function applyAddTx(
     clamped = next.clamped
   }
 
+  const already = data.people.some((p) => p.id === person.id)
   const tx: Tx = {
     id: stamp.id,
     personId: person.id,
@@ -160,16 +205,15 @@ export function applyAddTx(
     kind: input.kind,
     createdAt: stamp.createdAt,
     dueDate: input.kind === 'debt' && input.dueDate ? input.dueDate : undefined,
+    updatedAt: stamp.createdAt,
   }
-
-  const already = data.people.some((p) => p.id === person.id)
   return {
     ok: true,
     personId: person.id,
     clamped,
     data: {
       ...data,
-      people: already ? data.people : [...data.people, person],
+      people: already ? data.people : [...data.people, { ...person, updatedAt: stamp.createdAt }],
       txs: [...data.txs, tx],
     },
   }
@@ -194,18 +238,34 @@ export function applyPayRemaining(
     direction,
     kind: 'payment',
     createdAt: stamp.createdAt,
+    updatedAt: stamp.createdAt,
   }
   return { ok: true, data: { ...data, txs: [...data.txs, tx] } }
 }
 
-export function applyDeleteTx(data: DebtbookData, id: string): { ok: true; data: DebtbookData } | { ok: false; error: string } {
+export function applyDeleteTx(
+  data: DebtbookData,
+  id: string,
+  at = new Date().toISOString(),
+): { ok: true; data: DebtbookData } | { ok: false; error: string } {
   if (!data.txs.some((t) => t.id === id)) return { ok: false, error: 'Entry not found' }
-  return { ok: true, data: prunePeople({ ...data, txs: data.txs.filter((t) => t.id !== id) }) }
+  return {
+    ok: true,
+    data: prunePeople(
+      {
+        ...data,
+        txs: data.txs.filter((t) => t.id !== id),
+        tombstones: addTombstones(data.tombstones, [], [{ id, at }]),
+      },
+      at,
+    ),
+  }
 }
 
 export function applyUpdateTx(
   data: DebtbookData,
   input: EditTxInput,
+  at = new Date().toISOString(),
 ): { ok: true; data: DebtbookData; clamped: boolean } | { ok: false; error: string } {
   const current = data.txs.find((t) => t.id === input.id)
   if (!current) return { ok: false, error: 'Entry not found' }
@@ -232,6 +292,7 @@ export function applyUpdateTx(
     direction: input.direction,
     kind: input.kind,
     dueDate: input.kind === 'debt' && input.dueDate ? input.dueDate : undefined,
+    updatedAt: at,
   }
   return {
     ok: true,
@@ -244,6 +305,7 @@ export function applyRenamePerson(
   data: DebtbookData,
   personId: string,
   name: string,
+  at = new Date().toISOString(),
 ): { ok: true; data: DebtbookData } | { ok: false; error: string } {
   const trimmed = name.trim()
   if (!trimmed) return { ok: false, error: 'Add a person name' }
@@ -254,31 +316,44 @@ export function applyRenamePerson(
   if (clash && clash.id !== personId) return { ok: false, error: 'That name is already used' }
   return {
     ok: true,
-    data: { ...data, people: data.people.map((p) => (p.id === personId ? { ...p, name: trimmed } : p)) },
+    data: { ...data, people: data.people.map((p) => (p.id === personId ? { ...p, name: trimmed, updatedAt: at } : p)) },
   }
 }
 
 export function applyDeletePerson(
   data: DebtbookData,
   personId: string,
+  at = new Date().toISOString(),
 ): { ok: true; data: DebtbookData } | { ok: false; error: string } {
   if (!data.people.some((p) => p.id === personId)) return { ok: false, error: 'Person not found' }
+  const removedTxs = data.txs.filter((t) => t.personId === personId)
   return {
     ok: true,
     data: {
       ...data,
       people: data.people.filter((p) => p.id !== personId),
       txs: data.txs.filter((t) => t.personId !== personId),
+      tombstones: addTombstones(
+        data.tombstones,
+        [{ id: personId, at }],
+        removedTxs.map((t) => ({ id: t.id, at })),
+      ),
     },
   }
 }
 
-export function applySettings(data: DebtbookData, patch: Partial<Settings>): DebtbookData {
-  return { ...data, settings: { ...data.settings, ...patch } }
+export function applySettings(data: DebtbookData, patch: Partial<Settings>, at = new Date().toISOString()): DebtbookData {
+  return { ...data, settings: { ...data.settings, ...patch, updatedAt: at } }
 }
 
 function asString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
+}
+
+function asStamp(value: unknown): string | undefined {
+  const stamp = asString(value)?.trim()
+  if (!stamp || stamp.length > 40) return undefined
+  return stamp
 }
 
 function sanitizePerson(raw: unknown): Person | null {
@@ -287,7 +362,8 @@ function sanitizePerson(raw: unknown): Person | null {
   const id = asString(rec.id)
   const name = asString(rec.name)?.trim()
   if (!id || !name || name.length > NAME_MAX) return null
-  return { id, name }
+  const updatedAt = asStamp(rec.updatedAt)
+  return updatedAt ? { id, name, updatedAt } : { id, name }
 }
 
 function sanitizeTx(raw: unknown, peopleIds: Set<string>, rupeesToMinor: boolean): Tx | null {
@@ -308,6 +384,7 @@ function sanitizeTx(raw: unknown, peopleIds: Set<string>, rupeesToMinor: boolean
   if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_MINOR) return null
   const reason = asString(rec.reason)?.trim().slice(0, REASON_MAX)
   const dueDate = asString(rec.dueDate)
+  const updatedAt = asStamp(rec.updatedAt)
   return {
     id,
     personId,
@@ -318,6 +395,7 @@ function sanitizeTx(raw: unknown, peopleIds: Set<string>, rupeesToMinor: boolean
     kind,
     reason: reason || undefined,
     dueDate: kind === 'debt' && dueDate && isIsoDate(dueDate) ? dueDate : undefined,
+    updatedAt,
   }
 }
 
@@ -332,7 +410,22 @@ function sanitizeSettings(raw: unknown): Settings {
     notifyOverdue: Boolean(rec.notifyOverdue),
     pinHash: asString(rec.pinHash),
     pinSalt: asString(rec.pinSalt),
+    updatedAt: asStamp(rec.updatedAt),
   }
+}
+
+function sanitizeTombs(raw: unknown): Tombstone[] {
+  if (!Array.isArray(raw)) return []
+  const tombs: Tombstone[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as Record<string, unknown>
+    const id = asString(rec.id)
+    const at = asStamp(rec.at)
+    if (!id || !at) continue
+    tombs.push({ id, at })
+  }
+  return keepLatestTombs(tombs)
 }
 
 export function sanitizeData(raw: unknown): DebtbookData | null {
@@ -359,11 +452,16 @@ export function sanitizeData(raw: unknown): DebtbookData | null {
     txIds.add(tx.id)
     txs.push(tx)
   }
+  const tombPeople = sanitizeTombs((rec.tombstones as { people?: unknown } | undefined)?.people)
+  const tombTxs = sanitizeTombs((rec.tombstones as { txs?: unknown } | undefined)?.txs)
+  const clearedAt = asStamp(rec.clearedAt)
   return prunePeople({
     version: 2,
     people,
     txs,
     settings: sanitizeSettings(rec.settings),
+    clearedAt,
+    tombstones: tombPeople.length || tombTxs.length ? { people: tombPeople, txs: tombTxs } : undefined,
   })
 }
 

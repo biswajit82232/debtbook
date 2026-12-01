@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BACKUP_KEY, loadData, saveData, STORAGE_KEY } from './storage'
+import { BACKUP_KEY, loadData, saveData, STORAGE_KEY, switchCloudOwner } from './storage'
 import { emptyData } from './ledger'
 
 function mem(): Storage {
@@ -70,6 +70,32 @@ describe('storage', () => {
     }
     const result = saveData(emptyData(), store)
     expect(result.ok).toBe(false)
+  })
+
+  it('stashes the previous account before switching users', () => {
+    const store = mem()
+    const first = emptyData()
+    first.people = [{ id: 'p-1', name: 'Ravi' }]
+    first.txs = [
+      {
+        id: 'tx-1',
+        personId: 'p-1',
+        date: '2026-01-01',
+        amount: 500,
+        direction: 'i_owe',
+        kind: 'debt',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]
+    const claimed = switchCloudOwner(store, 'user-a', first)
+    expect(claimed.ok && claimed.swapped).toBe(false)
+    const second = switchCloudOwner(store, 'user-b', first)
+    if (!second.ok) throw new Error(second.error)
+    expect(second.swapped).toBe(true)
+    expect(second.data.people).toEqual([])
+    const back = switchCloudOwner(store, 'user-a', second.data)
+    if (!back.ok) throw new Error(back.error)
+    expect(back.data.people[0]?.name).toBe('Ravi')
   })
 
   it('round-trips a save', () => {

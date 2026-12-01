@@ -4,6 +4,147 @@ import { useDebtbook } from '../store'
 import type { Currency } from '../types'
 import { Sheet } from './Sheet'
 
+function formatSynced(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })
+}
+
+function KeptBook({ onToast }: { onToast: (message: string) => void }) {
+  const { keptLocal, restoreKeptLocal, discardKeptLocal } = useDebtbook()
+  if (!keptLocal) return null
+  return (
+    <div className="pin-form">
+      <p className="hint">A book from this phone was set aside so it would not mix with the cloud account.</p>
+      <button
+        type="button"
+        className="ghost"
+        onClick={() => {
+          const result = restoreKeptLocal()
+          if (!result.ok) {
+            onToast(result.error)
+            return
+          }
+          onToast('Phone book restored')
+        }}
+      >
+        Bring that book back
+      </button>
+      <button
+        type="button"
+        className="ghost"
+        onClick={() => {
+          discardKeptLocal()
+          onToast('Set-aside book discarded')
+        }}
+      >
+        Discard it
+      </button>
+    </div>
+  )
+}
+
+function CloudSync({ onToast }: { onToast: (message: string) => void }) {
+  const { cloudConfigured, cloudStatus, cloudError, accountEmail, lastSyncedAt, signIn, signUp, signOut, syncNow } =
+    useDebtbook()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  if (!cloudConfigured) {
+    return (
+      <p className="hint">
+        Cloud sync needs <strong>VITE_SUPABASE_URL</strong> and <strong>VITE_SUPABASE_ANON_KEY</strong> on Vercel.
+      </p>
+    )
+  }
+
+  if (accountEmail) {
+    const status =
+      cloudStatus === 'syncing'
+        ? 'Syncing…'
+        : cloudStatus === 'saved' && lastSyncedAt
+          ? `Saved ${formatSynced(lastSyncedAt)}`
+          : cloudStatus === 'error'
+            ? 'Not saved to the cloud'
+            : 'Signed in'
+    return (
+      <div className="pin-form">
+        <p className="field-label">Cloud sync</p>
+        <p className="hint">
+          <strong>{accountEmail}</strong> · {status}
+        </p>
+        {cloudError ? <p className="form-error">{cloudError}</p> : null}
+        <p className="hint">This phone keeps a copy and still works offline. Open the app online to merge changes.</p>
+        <button type="button" className="ghost" onClick={syncNow}>
+          Sync now
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => {
+            void signOut()
+            onToast('Signed out. This phone still has its copy.')
+          }}
+        >
+          Sign out
+        </button>
+      </div>
+    )
+  }
+
+  const submit = async (mode: 'in' | 'up') => {
+    setBusy(true)
+    const result = mode === 'in' ? await signIn(email, password) : await signUp(email, password)
+    setBusy(false)
+    if (!result.ok) {
+      onToast(result.error)
+      return
+    }
+    const confirm = 'confirm' in result && result.confirm
+    if (confirm) onToast('Confirm the email, then sign in')
+    else onToast(mode === 'up' ? 'Account created' : 'Signed in')
+    if (!confirm) setPassword('')
+  }
+
+  return (
+    <form
+      className="pin-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        void submit('in')
+      }}
+    >
+      <p className="field-label">Cloud sync</p>
+      <p className="hint">Sign in to keep this book in Supabase and merge it across phones.</p>
+      <label className="field">
+        <span>Email</span>
+        <input
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+        />
+      </label>
+      <label className="field">
+        <span>Password <em>at least 6 characters</em></span>
+        <input
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          type="password"
+          autoComplete="current-password"
+        />
+      </label>
+      <button type="submit" className="ghost" disabled={busy || password.length < 6}>
+        Sign in
+      </button>
+      <button type="button" className="ghost" disabled={busy || password.length < 6} onClick={() => void submit('up')}>
+        Create account
+      </button>
+    </form>
+  )
+}
+
 const CURRENCIES: { id: Currency; label: string }[] = [
   { id: 'INR', label: 'INR' },
   { id: 'USD', label: 'USD' },
@@ -83,6 +224,8 @@ export function SettingsSheet({ open, onClose, onToast }: Props) {
 
   return (
     <Sheet open={open} title="Settings" onClose={onClose}>
+      <CloudSync onToast={onToast} />
+      <KeptBook onToast={onToast} />
       <label className="toggle-row">
         <span>Hide settled people</span>
         <input

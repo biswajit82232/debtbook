@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Logo } from './Logo'
 import { PersonCard } from './PersonCard'
 import { formatMoney, overdueCount, peopleForDirection, todayISO, totalOpen } from '../lib'
 import { useDebtbook } from '../store'
@@ -10,10 +11,13 @@ type Props = {
   onOpenPerson: (id: string) => void
   onAdd: () => void
   onSettings: () => void
+  onParties: () => void
 }
 
-export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }: Props) {
-  const { data } = useDebtbook()
+export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings, onParties }: Props) {
+  const { data, cloudStatus, cloudError } = useDebtbook()
+  const eyebrow =
+    cloudStatus === 'saved' ? 'In the cloud' : cloudStatus === 'syncing' ? 'Syncing' : cloudStatus === 'error' ? 'Sync failed' : 'Personal'
   const [query, setQuery] = useState('')
   const youOwe = totalOpen(data, 'i_owe')
   const theyOwe = totalOpen(data, 'they_owe')
@@ -26,6 +30,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }
     return true
   })
   const openCount = rows.filter((r) => r.remaining > 0).length
+  const listOverdue = rows.filter((row) => row.overdue).length
   const overdue = overdueCount(data, today)
 
   useEffect(() => {
@@ -34,7 +39,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }
     const key = 'debtbook.lastOverdueNotice'
     if (localStorage.getItem(key) === today) return
     try {
-      new Notification('Debtbook', { body: `${overdue} overdue ${overdue === 1 ? 'person' : 'people'}` })
+      new Notification('Debtbook', { body: `${overdue} overdue ${overdue === 1 ? 'party' : 'parties'}` })
       localStorage.setItem(key, today)
     } catch {
       /* ignore */
@@ -44,14 +49,29 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }
   return (
     <section className="home">
       <header className="home-head">
-        <div>
-          <p className="eyebrow">Personal</p>
-          <h1>Debtbook</h1>
+        <div className="brand">
+          <Logo />
+          <div>
+            <p className="eyebrow">{eyebrow}</p>
+            <h1>Debtbook</h1>
+          </div>
         </div>
-        <button type="button" className="icon-btn" onClick={onSettings} aria-label="Settings">
-          ⚙
-        </button>
+        <div className="head-actions">
+          <button type="button" className="icon-btn" onClick={onParties} aria-label="Parties">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm6.5 1a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM9 12.5c-2.8 0-5 1.46-5 3.5v.75c0 .41.34.75.75.75h8.5c.41 0 .75-.34.75-.75V16c0-2.04-2.2-3.5-5-3.5Zm6.5.5c-.46 0-.94.06-1.41.16 1.14.86 1.91 2.05 1.91 3.34v.75c0 .17-.02.33-.06.49h3.31c.41 0 .75-.34.75-.75V17c0-2.04-1.9-3.5-4.5-3.5Z"
+              />
+            </svg>
+          </button>
+          <button type="button" className="icon-btn" onClick={onSettings} aria-label="Settings">
+            ⚙
+          </button>
+        </div>
       </header>
+
+      {cloudStatus === 'error' && cloudError ? <p className="hint sync-error">{cloudError}</p> : null}
 
       <div className="totals">
         <button
@@ -60,7 +80,7 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }
           onClick={() => onDirection('i_owe')}
           aria-pressed={direction === 'i_owe'}
         >
-          <span>You owe</span>
+          <span>Payable</span>
           <strong>{formatMoney(youOwe, data.settings.currency)}</strong>
         </button>
         <button
@@ -69,53 +89,28 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }
           onClick={() => onDirection('they_owe')}
           aria-pressed={direction === 'they_owe'}
         >
-          <span>You’re owed</span>
+          <span>Receivable</span>
           <strong>{formatMoney(theyOwe, data.settings.currency)}</strong>
-        </button>
-      </div>
-
-      <div className="seg tabs" role="tablist" aria-label="Ledger">
-        <button
-          type="button"
-          role="tab"
-          id="tab-i-owe"
-          aria-controls="ledger-panel"
-          aria-selected={direction === 'i_owe'}
-          className={direction === 'i_owe' ? 'on owe' : ''}
-          onClick={() => onDirection('i_owe')}
-        >
-          I owe
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-they-owe"
-          aria-controls="ledger-panel"
-          aria-selected={direction === 'they_owe'}
-          className={direction === 'they_owe' ? 'on owed' : ''}
-          onClick={() => onDirection('they_owe')}
-        >
-          They owe me
         </button>
       </div>
 
       {allRows.length > 0 && (
         <label className="field search">
-          <span className="sr-only">Search people</span>
+          <span className="sr-only">Search parties</span>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search people"
+            placeholder="Search parties"
             autoComplete="off"
           />
         </label>
       )}
 
-      <div id="ledger-panel" role="tabpanel" aria-labelledby={direction === 'i_owe' ? 'tab-i-owe' : 'tab-they-owe'}>
+      <div id="ledger-panel">
         {allRows.length === 0 ? (
           <div className="empty">
-            <p>{direction === 'i_owe' ? 'Nobody you owe yet' : 'Nobody owes you yet'}</p>
-            <span>Add a person, amount, and optional reason. Everything stays on this phone.</span>
+            <p>{direction === 'i_owe' ? 'No payables yet' : 'No receivables yet'}</p>
+            <span>Add a party, amount, and optional reason. Everything stays on this phone.</span>
             <button type="button" className={`primary ${direction}`} onClick={onAdd}>
               Add first entry
             </button>
@@ -128,8 +123,8 @@ export function Home({ direction, onDirection, onOpenPerson, onAdd, onSettings }
         ) : (
           <div className="list">
             <p className="section-label">
-              {openCount} open · {rows.length} {rows.length === 1 ? 'person' : 'people'}
-              {overdue > 0 ? ` · ${overdue} overdue` : ''}
+              {openCount} open · {rows.length} {rows.length === 1 ? 'party' : 'parties'}
+              {listOverdue > 0 ? ` · ${listOverdue} overdue` : ''}
             </p>
             {rows.map((row) => (
               <PersonCard

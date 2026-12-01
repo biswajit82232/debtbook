@@ -12,6 +12,9 @@ dist
 docs
 dist-ssr
 *.local
+.env
+.env.*
+!.env.example
 .verify
 
 # Editor directories and files

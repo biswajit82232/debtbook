@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useDebtbook } from '../store'
+import { Logo } from './Logo'
 
 export function LockScreen() {
   const { unlock } = useDebtbook()
@@ -18,6 +19,7 @@ export function LockScreen() {
   return (
     <div className="lock-screen">
       <form className="lock-card" onSubmit={(e) => void submit(e)}>
+        <Logo className="brand-mark lock-mark" />
         <p className="eyebrow">Debtbook</p>
         <h1>Enter PIN</h1>
         <label className="field">
